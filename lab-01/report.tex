@@ -1,0 +1,148 @@
+% Компиляция: xelatex report.tex (два раза для ссылок на рисунки).
+% Используется шрифт Noto Serif. Рисунки находятся в каталоге plots.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=21mm]{geometry}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+\setmainfont[Ligatures=TeX]{Noto Serif}
+\newfontfamily\cyrillicfont[Ligatures=TeX]{Noto Serif}
+\usepackage{amsmath,graphicx,booktabs}
+\usepackage[labelsep=period]{caption}
+\setlength{\emergencystretch}{2em}
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{0pt}
+\setlength{\textfloatsep}{13pt plus 2pt minus 3pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+\renewcommand{\arraystretch}{1.18}
+\newcommand{\student}{Иванов Фёдор}
+\newcommand{\studentgroup}{Б01-406}
+\newcommand{\errorplot}[3][\linewidth]{%
+  \begin{figure}[!ht]
+    \centering
+    \includegraphics[width=#1]{plots/fig_#2.pdf}
+    \caption{#3}\label{fig:err#2}
+  \end{figure}%
+}
+
+\begin{document}
+\begin{titlepage}
+\centering
+{\large Вычислительная математика\par}
+\vspace*{\stretch{1}}
+
+{\Large\bfseries Лабораторная работа № 1\par}
+\vspace{1em}
+{\Large Численное дифференцирование\par}
+\vspace*{\stretch{0.65}}
+
+\begin{flushright}
+\begin{tabular}{@{}l@{}}
+Выполнил \student \\
+Группа \studentgroup
+\end{tabular}
+\end{flushright}
+\vspace*{\stretch{1.15}}
+
+2026
+\end{titlepage}
+\setcounter{page}{2}
+
+\section{Цель работы}
+Исследовать зависимость абсолютной погрешности вычисления первой производной от шага для пяти разностных схем.
+
+\section{Методика расчёта}
+Расчёт выполнен в точке $x_0=2$ на сетке $h_n=2^{1-n}$, где $n=1,\ldots,21$. При наибольшем шаге $h_1=1$ самый левый узел равен $x_0-3h_1=-1$. Все исследуемые функции определены во всех узлах.
+
+Центральная разность $C(s)=[f(x_0+s)-f(x_0-s)]/(2s)$. Использованы следующие схемы.
+\begin{align*}
+D_1 &= \frac{f(x_0+h)-f(x_0)}{h},
+&
+D_2 &= \frac{f(x_0)-f(x_0-h)}{h},
+\\
+D_3 &= C(h),
+&
+D_4 &= \tfrac43 C(h)-\tfrac13 C(2h),
+\\
+D_5 &= \tfrac32 C(h)-\tfrac35 C(2h)+\tfrac1{10} C(3h).
+\end{align*}
+Для $D_1$ и $D_2$ ведущие члены равны $\pm hf''(x_0)/2$ соответственно.
+
+Для центральной разности разложение Тейлора даёт
+\[
+  C(s)=f'(x_0)+\frac{s^2}{6}f^{(3)}(x_0)
+       +\frac{s^4}{120}f^{(5)}(x_0)+O(s^6).
+\]
+В $D_4$ сокращается член с $h^2$, а в $D_5$ сокращаются члены с $h^2$ и $h^4$. Порядки схем равны $1$, $1$, $2$, $4$ и $6$.
+
+Погрешность $E_j(h)=|D_j-f'(x_0)|$ найдена по формулам из табл.~\ref{tab:derivatives}. Расчёт выполнен в двойной точности.
+
+\begin{table}[!ht]
+  \centering
+  \caption{Функции и их аналитические производные}
+  \label{tab:derivatives}
+  \begin{tabular}{@{}cllr@{}}
+    \toprule
+    № & $f(x)$ & $f'(x)$ & $f'(2)$ \\
+    \midrule
+    1 & $\sin(x^2)$ & $2x\cos(x^2)$ & $-2{,}61457448$ \\
+    2 & $\cos(\sin x)$ & $-\sin(\sin x)\cos x$ & $0{,}32836996$ \\
+    3 & $\exp(\sin(\cos x))$ & $-\exp(\sin(\cos x))\cos(\cos x)\sin x$ & $-0{,}55514144$ \\
+    4 & $\ln(x+3)$ & $1/(x+3)$ & $0{,}20000000$ \\
+    5 & $\sqrt{x+3}$ & $1/(2\sqrt{x+3})$ & $0{,}22360680$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Проверка порядка точности}
+
+Порядок точности оценён по формуле $p_j=\log_2(E_j(h)/E_j(h/2))$. Для функции $\sin(x^2)$ при $h=2^{-7}$ получены следующие значения.
+
+\begin{table}[!ht]
+  \centering
+  \caption{Теоретические и наблюдаемые порядки точности}
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    Порядок & $D_1$ & $D_2$ & $D_3$ & $D_4$ & $D_5$ \\
+    \midrule
+    Теоретический & 1 & 1 & 2 & 4 & 6 \\
+    Наблюдаемый & 1,010 & 0,989 & 2,000 & 4,000 & 6,005 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\clearpage
+\section{Графики погрешности}
+На рис.~\ref{fig:err1}--\ref{fig:err5} обе оси логарифмические. Шаг убывает слева направо. Для всех графиков использован один масштаб.
+
+\errorplot{1}{Абсолютная погрешность для $f(x)=\sin(x^2)$.}
+\errorplot{2}{Абсолютная погрешность для $f(x)=\cos(\sin x)$.}
+\clearpage
+\errorplot{3}{Абсолютная погрешность для $f(x)=\exp(\sin(\cos x))$.}
+\errorplot{4}{Абсолютная погрешность для $f(x)=\ln(x+3)$.}
+\clearpage
+\errorplot{5}{Абсолютная погрешность для $f(x)=\sqrt{x+3}$.}
+
+\section{Минимальные погрешности}
+В табл.~\ref{tab:minima} приведены минимумы на исследованной сетке для схем $D_4$ и $D_5$. При совпадении минимумов взят наибольший шаг.
+
+\begin{table}[!ht]
+  \centering
+  \caption{Минимальные погрешности схем четвёртого и шестого порядков}
+  \label{tab:minima}
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    $f(x)$ & $h$ для $D_4$ & $\min E_4$ & $h$ для $D_5$ & $\min E_5$\\
+    \midrule
+    $\sin(x^2)$ & $2^{-12}$ & $4{,}80\cdot10^{-14}$ & $2^{-10}$ & $6{,}22\cdot10^{-15}$\\
+    $\cos(\sin x)$ & $2^{-10}$ & $1{,}75\cdot10^{-14}$ & $2^{-8}$ & $5{,}00\cdot10^{-16}$\\
+    $\exp(\sin(\cos x))$ & $2^{-11}$ & $2{,}03\cdot10^{-14}$ & $2^{-8}$ & $8{,}66\cdot10^{-15}$\\
+    $\ln(x+3)$ & $2^{-11}$ & $7{,}58\cdot10^{-15}$ & $2^{-6}$ & $7{,}58\cdot10^{-15}$\\
+    $\sqrt{x+3}$ & $2^{-8}$ & $3{,}66\cdot10^{-15}$ & $2^{-6}$ & $4{,}39\cdot10^{-15}$\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Выводы}
+Наблюдаемые порядки точности согласуются с теоретическими. Для схем первого порядка минимальная погрешность на всех пяти функциях достигнута при $h=2^{-20}$, для схем четвёртого и шестого порядков~--- при более крупных шагах. Например, для $\sin(x^2)$ погрешность схемы $D_5$ при уменьшении шага с $2^{-10}$ до $2^{-20}$ выросла с $6{,}22\cdot 10^{-15}$ до $3{,}91\cdot 10^{-11}$. При малом шаге деление разности близких значений функции на $h$ усиливает влияние округления.
+\end{document}
