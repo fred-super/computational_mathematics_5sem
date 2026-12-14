@@ -100,26 +100,26 @@ def polynomial(model, t):
     return value
 
 
-def validate_degrees(x, y):
+def validate_degrees(x, y, start=5, max_degree=3):
     errors = []
-    for stop in range(5, len(x)):
+    for stop in range(start, len(x)):
         predictions = [polynomial(least_squares(x[:stop], y[:stop], m), x[stop])
-                       for m in (1, 2, 3)]
+                       for m in range(1, max_degree + 1)]
         errors.append(np.abs(np.array(predictions) - y[stop]))
     return np.array(errors)
 
 
-def fit_models(x, y):
-    errors = validate_degrees(x, y)
+def fit_models(x, y, start=5, max_degree=3):
+    errors = validate_degrees(x, y, start, max_degree)
     degree = int(np.argmin(errors.mean(axis=0))) + 1
     return divided_differences(x, y), spline_moments(x, y), least_squares(x, y, degree)
 
 
-def predictions(models, t):
+def predictions(models, t, x=T, y=POPULATION):
     coef, moments, model = models
     return {
-        "Ньютон": newton(T, coef, t),
-        "Кубический сплайн": spline(T, POPULATION, moments, t),
+        "Ньютон": newton(x, coef, t),
+        "Кубический сплайн": spline(x, y, moments, t),
         f"МНК, степень {len(model[1])-1}": polynomial(model, t),
     }
 
@@ -133,8 +133,8 @@ def alternative_predictions():
     }
 
 
-def comparison(estimates):
-    return [(label, float(p), abs(float(p)-ACTUAL), 100*abs(float(p)-ACTUAL)/ACTUAL)
+def comparison(estimates, actual=ACTUAL):
+    return [(label, float(p), abs(float(p)-actual), 100*abs(float(p)-actual)/actual)
             for label, p in estimates.items()]
 
 
@@ -210,6 +210,76 @@ def save_figures(folder, models):
         fig.savefig(folder / (filename + ".png"), dpi=200)
 
 
+RB_DATES = np.array(["1979-01-17", "1989-01-12", "2002-10-09", "2010-10-14",
+                     "2021-10-01"], dtype="datetime64[D]")
+RB_POPULATION = np.array([3_848_627, 3_950_482, 4_104_336, 4_072_292, 4_091_423], float)
+RB_TARGET = np.datetime64("2025-01-01")
+RB_ACTUAL = 4_042_377
+
+
+def elapsed_years(dates):
+    return (dates - RB_DATES[0]) / np.timedelta64(1, "D") / 365.25
+
+
+def plot_bashkortostan(models):
+    from matplotlib.ticker import FuncFormatter
+
+    x = elapsed_years(RB_DATES)
+    dates = np.arange(RB_DATES[0], RB_TARGET + np.timedelta64(1, "D"))
+    estimates = predictions(models, elapsed_years(dates), x, RB_POPULATION)
+    fig, ax = plt.subplots(figsize=(9, 4.9))
+    fig.subplots_adjust(left=0.1, right=0.98, bottom=0.14, top=0.86)
+    ax.axvspan(RB_DATES[-1], RB_TARGET, color="#eaeff5", zorder=0)
+    colors = ["#ae3f16", "#115aa3", "#00816d"]
+    for (name, values), color in zip(estimates.items(), colors):
+        ax.plot(dates, values / 1e6, color=color, lw=2.2, label=name,
+                ls="--" if name.startswith("МНК") else "-")
+        ax.scatter(RB_TARGET, values[-1] / 1e6, color=color, s=34, zorder=5)
+        ax.annotate(f"{values[-1]/1e6:.3f}".replace(".", ","), (RB_TARGET, values[-1]/1e6),
+                    xytext=(7, -3), textcoords="offset points", color=color, fontsize=10)
+    ax.scatter(RB_DATES, RB_POPULATION / 1e6, s=32, c="#1d2534", zorder=4, label="Переписи")
+    ax.scatter(RB_TARGET, RB_ACTUAL / 1e6, color="#70288b", marker="D", s=45,
+               zorder=6, label="Оценка на 01.01.2025")
+    ax.annotate(f"{RB_ACTUAL/1e6:.3f}".replace(".", ","), (RB_TARGET, RB_ACTUAL/1e6),
+                xytext=(7, -3), textcoords="offset points", color="#70288b", fontsize=10)
+    ticks = np.append(RB_DATES, RB_TARGET)
+    ax.set_xticks(ticks, [str(d)[:4] for d in ticks])
+    ax.set_xlim(np.datetime64("1978-01-01"), np.datetime64("2029-03-01"))
+    ax.set_ylim(3.8, 4.215)
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda y, pos: f"{y:.2f}".replace(".", ",")))
+    ax.set_xlabel("Год", fontsize=11)
+    ax.set_ylabel("Население, млн человек", fontsize=11)
+    ax.grid(color="#dce3e9", lw=0.7)
+    ax.set_axisbelow(True)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.025), ncol=5,
+              frameon=False, handlelength=1.8, columnspacing=1.1, fontsize=9.5)
+    return fig
+
+
+def bashkortostan(folder):
+    folder.mkdir(exist_ok=True, parents=True)
+    x = elapsed_years(RB_DATES)
+    target = elapsed_years(RB_TARGET)
+    models = fit_models(x, RB_POPULATION, start=3, max_degree=2)
+    estimates = predictions(models, target, x, RB_POPULATION)
+    rows = comparison(estimates, RB_ACTUAL)
+    print("\nРеспублика Башкортостан. Оценка на 01.01.2025", RB_ACTUAL)
+    display(rows)
+    nodes = [[date, int(count), "Перепись"] for date, count in zip(RB_DATES, RB_POPULATION)]
+    nodes.append([RB_TARGET, RB_ACTUAL, "Оценка для проверки"])
+    save_csv(folder / "bashkortostan.csv", ["Дата", "Население", "Тип данных"], nodes)
+    errors = validate_degrees(x, RB_POPULATION, start=3, max_degree=2)
+    checks = [[date, *e] for date, e in zip(RB_DATES[3:], errors)]
+    checks.append(["Средняя абсолютная ошибка", *errors.mean(axis=0)])
+    save_csv(folder / "validation_rb.csv", ["Дата", "Степень 1", "Степень 2"], checks)
+    columns = ["Метод", "Прогноз", "Абсолютная ошибка", "Относительная ошибка, %"]
+    save_csv(folder / "forecast_rb.csv", columns, rows)
+    fig = plot_bashkortostan(models)
+    fig.savefig(folder / "bashkortostan.pdf")
+    fig.savefig(folder / "bashkortostan.png", dpi=200)
+
+
 def main():
     models = fit_models(T, POPULATION)
     print("Контрольное значение за 2010 год", ACTUAL)
@@ -219,6 +289,7 @@ def main():
     folder = Path(__file__).resolve().parent / "results"
     save_tables(folder, models)
     save_figures(folder, models)
+    bashkortostan(folder)
     plt.show()
 
 
